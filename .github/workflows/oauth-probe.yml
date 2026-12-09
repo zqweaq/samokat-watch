@@ -1,0 +1,32 @@
+name: Samokat OAuth discovery probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "oauth_probe.py"
+      - ".github/workflows/oauth-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe public OAuth discovery (no credentials)
+        run: |
+          pip install requests
+          python oauth_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('oauth-discovery.json') != ''
+        with:
+          name: samokat-oauth-discovery
+          path: oauth-discovery.json
+          retention-days: 7
