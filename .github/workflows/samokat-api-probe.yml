@@ -1,5 +1,9 @@
 name: Samokat API probe
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/samokat-api-probe.yml"
   workflow_dispatch:
 permissions:
   contents: read
