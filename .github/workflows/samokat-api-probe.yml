@@ -1,0 +1,27 @@
+name: Samokat API probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe public catalog endpoints
+        shell: bash
+        run: |
+          set +e
+          for url in \
+            "https://api-web.samokat.ru/v2/showcases" \
+            "https://api-web.samokat.ru/v2/products"
+          do
+            echo "===== $url ====="
+            curl -sS -L --max-time 20 -A "Mozilla/5.0" -D /tmp/headers "$url" -o /tmp/body
+            rc=$?
+            echo "curl_exit=$rc"
+            head -n 12 /tmp/headers
+            echo "BODY_PREVIEW:"
+            head -c 2500 /tmp/body
+            echo
+          done
