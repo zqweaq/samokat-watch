@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Samokat Watch — вход</title>
+<style>body{font:16px system-ui;max-width:680px;margin:40px auto;padding:0 18px;line-height:1.5;color:#18212b}button{font:inherit;padding:12px 18px;border:0;border-radius:10px;background:#1769e0;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f7;padding:12px;border-radius:8px}small{color:#5d6875}.hidden{display:none}.warn{background:#fff4db;padding:12px;border-radius:8px}</style></head>
+<body><h1>Samokat Watch</h1><p>Авторизация Самоката для проверки наличия товара. Запрашивается только доступ к просмотру витрины.</p>
+<div id="start"><button id="login">Войти через Самокат</button></div>
+<div id="status" role="status"></div>
+<div id="result" class="hidden"><h2>Авторизация получена</h2><p>Токены находятся только в этой вкладке. Не отправляй их в чат и никому не пересылай.</p><p><button id="copy">Скопировать данные токенов</button></p><pre id="tokens"></pre><p class="warn">Для подключения GitHub Actions добавь значения access_token и refresh_token в Secrets репозитория. Не публикуй их в Issues, коммитах или логах.</p></div>
+<script>
+const AUTH='https://auth.samokat.ru/oauth2/authorize';
+const TOKEN='https://auth.samokat.ru/oauth2/token';
+const CLIENT='https://zqweaq.github.io/samokat-watch/client-metadata.json';
+const REDIRECT='https://zqweaq.github.io/samokat-watch/oauth.html';
+const RESOURCE='https://ai.samokat.ru/mcp';
+const SCOPE='mcp.samokat.showcase:view';
+const $=id=>document.getElementById(id);
+function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+async function sha256(s){return b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));}
+$('login').onclick=async()=>{
+ try{
+  const verifier=b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const state=b64url(crypto.getRandomValues(new Uint8Array(24)));
+  sessionStorage.setItem('pkce_verifier',verifier);sessionStorage.setItem('oauth_state',state);
+  const challenge=await sha256(verifier);
+  const u=new URL(AUTH);u.searchParams.set('client_id',CLIENT);u.searchParams.set('redirect_uri',REDIRECT);u.searchParams.set('response_type','code');u.searchParams.set('scope',SCOPE);u.searchParams.set('resource',RESOURCE);u.searchParams.set('state',state);u.searchParams.set('code_challenge',challenge);u.searchParams.set('code_challenge_method','S256');
+  location.href=u.toString();
+ }catch(e){$('status').textContent='Не удалось начать вход: '+e.message;}
+};
+(async()=>{
+ const p=new URLSearchParams(location.search);
+ if(p.has('error')){$('status').textContent='Ошибка авторизации: '+p.get('error')+' '+(p.get('error_description')||'');return;}
+ if(!p.has('code'))return;
+ const state=p.get('state'),saved=sessionStorage.getItem('oauth_state'),verifier=sessionStorage.getItem('pkce_verifier');
+ if(!state||!saved||state!==saved||!verifier){$('status').textContent='Проверка state не пройдена. Закрой страницу и начни вход заново.';return;}
+ $('status').textContent='Получаю токены…';
+ try{
+  const body=new URLSearchParams({grant_type:'authorization_code',client_id:CLIENT,code:p.get('code'),redirect_uri:REDIRECT,code_verifier:verifier,resource:RESOURCE});
+  const r=await fetch(TOKEN,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error_description||data.error||('HTTP '+r.status));
+  if(!data.access_token)throw new Error('В ответе нет access_token.');
+  sessionStorage.removeItem('pkce_verifier');sessionStorage.removeItem('oauth_state');
+  history.replaceState({},'',REDIRECT);
+  const safe={token_type:data.token_type,expires_in:data.expires_in,scope:data.scope,access_token:data.access_token,refresh_token:data.refresh_token||null};
+  $('tokens').textContent=JSON.stringify(safe,null,2);$('result').classList.remove('hidden');$('status').textContent='Готово.';
+  $('copy').onclick=async()=>{await navigator.clipboard.writeText(JSON.stringify(safe,null,2));$('copy').textContent='Скопировано';};
+ }catch(e){$('status').textContent='Не удалось обменять код на токен: '+e.message+'. Если ошибка CORS — браузер блокирует обмен; тогда проверим другой callback.';}
+})();
+</script></body></html>
