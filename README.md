@@ -1,31 +1,26 @@
 # Samokat Watch
 
-Hourly, read-only stock checker for **Eikosha Spirit Refill Squash** via the official Samokat MCP endpoint.
+Target: **Eikosha Spirit Refill Squash**. Intended check interval: once per hour. This repository contains a read-only MCP checker and a GitHub Actions schedule.
 
-## Status
+## Current status: OAuth blocks unattended execution
 
-The GitHub Actions schedule is configured for once per hour. The checker is deliberately fail-closed:
-- It only calls the official MCP endpoint `https://ai.samokat.ru/mcp`.
-- It only invokes a product-search tool discovered from `tools/list`.
-- It never edits the cart, changes addresses, places orders, or pays.
-- It does not claim to scan every darkstore. MCP availability is scoped to the addresses/storefronts the account can query.
+The official Samokat MCP uses OAuth 2.1 and its documented setup is an interactive login in a supported agent. I could verify the server URL, but could not verify a supported headless OAuth client-registration and refresh-token flow for GitHub Actions.
 
-## One-time setup
+**Do not paste Samokat passwords, SMS codes, access tokens, or refresh tokens into chat or commit them to this repository.** A short-lived access token is not a reliable hourly credential, and this repository does not attempt to extract credentials from another app.
 
-1. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
-2. Add `SAMOKAT_ACCESS_TOKEN` with an OAuth access token obtained through an interactive Samokat MCP login. Never commit tokens or send them in chat.
-3. Run **Actions → Samokat hourly stock check → Run workflow** once to test.
+Until Samokat documents/supports a non-interactive OAuth flow (or provides a supported service credential), scheduled runs will stop with a clear missing-credential error. The workflow is scaffolded, not yet a working authenticated monitor.
 
-**Important:** OAuth access tokens expire. This first version does not attempt to refresh tokens because Samokat's public refresh-token contract/client registration is not documented here. When the token expires, the run will fail clearly; do not paste a refresh token into the access-token secret.
+## What is in the repo
 
-## What it checks
+- `.github/workflows/hourly.yml` — hourly GitHub Actions schedule and manual trigger.
+- `monitor.py` — read-only MCP client. It discovers tools and calls only a product-search tool; it will not touch addresses, cart, checkout, or payment.
+- `requirements.txt` — Python dependency.
 
-The script discovers the MCP tools and their input schema, then tries a read-only product search using the configured query. It records the raw result as an Actions artifact and prints a concise status. If the server's tool schema does not expose a recognizable search argument, it stops rather than guessing.
+## Coverage limits
 
-## Local settings
+MCP product search is scoped to the account's current storefront/address unless the server explicitly exposes broader search. There is no verified API here for enumerating every Kazan darkstore, so this project must not claim citywide stock coverage.
 
-Edit `PRODUCT_QUERY` in the workflow if the product name changes. Current target: `Eikosha Spirit Refill Squash`.
+## References
 
-## Limits
-
-This is a scheduled runner, not an always-on phone app. GitHub Actions may delay scheduled jobs. It cannot guarantee discovery across every Kazan darkstore unless Samokat exposes an explicit all-store search/address enumeration API.
+- Official MCP endpoint: https://ai.samokat.ru/mcp
+- Samokat MCP uses OAuth 2.1 and requires an interactive authorization step in supported agents. See the Samokat instructions at https://ai.samokat.ru.
