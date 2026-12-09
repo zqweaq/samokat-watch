@@ -1,0 +1,17 @@
+{
+  "client_id": "https://zqweaq.github.io/samokat-watch/client-metadata.json",
+  "client_name": "Samokat Watch",
+  "client_uri": "https://github.com/zqweaq/samokat-watch",
+  "redirect_uris": [
+    "https://zqweaq.github.io/samokat-watch/oauth.html"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none",
+  "scope": "mcp.samokat.showcase:view"
+}
